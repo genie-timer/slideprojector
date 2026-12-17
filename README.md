@@ -6,14 +6,14 @@
 
 ## 环境
 
-- Minecraft **26.2**
-- Fabric Loader **0.19.5 或更高**
-- Java **25**
-- Fabric API（26.2 对应版本，必需）
+- Minecraft **1.21.1**
+- Fabric Loader **0.16.10 或更高**
+- Java **21**
+- Fabric API（1.21.1 对应版本，必需）
 
 ## 安装
 
-1. 安装 Fabric Loader，并创建 Minecraft 26.2 的 Fabric 游戏配置；
+1. 安装 Fabric Loader，并创建 Minecraft 1.21.1 的 Fabric 游戏配置；
 2. 把 Fabric API 和本模组的 jar 放进 `.minecraft/mods/`；
 3. 启动游戏；
 4. 进入世界后执行 `/projector help` 或 `/projector` 查看帮助。
@@ -88,7 +88,7 @@
 
 ## 构建
 
-需要 JDK 25。在项目目录执行：
+需要 JDK 21。在项目目录执行：
 
 ```bash
 ./gradlew build

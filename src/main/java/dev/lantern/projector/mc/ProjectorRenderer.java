@@ -8,12 +8,11 @@ import dev.lantern.projector.core.QuadGrid;
 import dev.lantern.projector.core.Rgb;
 import dev.lantern.projector.core.Vec3;
 import dev.lantern.projector.core.ViewFrustum;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-
-import java.util.List;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 
 import java.util.List;
 
@@ -23,93 +22,90 @@ public final class ProjectorRenderer {
     }
 
     public static void register() {
-        LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+        WorldRenderEvents.LAST.register(context -> {
             ProjectorSession session = SlideProjectorClient.SESSION;
             if (session == null || !session.config().enabled) {
                 return;
             }
             Minecraft client = Minecraft.getInstance();
-            if (client.player == null) {
+            if (client.player == null || client.level == null) {
                 return;
             }
-
-            net.minecraft.world.phys.Vec3 cameraPos = client.gameRenderer.mainCamera().position();
+            PoseStack poseStack = context.matrixStack();
+            if (poseStack == null) {
+                return;
+            }
+            net.minecraft.world.phys.Vec3 cameraPos = context.camera().getPosition();
             Vec3 camPos = new Vec3(cameraPos.x, cameraPos.y, cameraPos.z);
-
-            renderQuads(context, session, client, camPos);
-            renderGizmo(context, session, client, camPos);
+            float camYaw = context.camera().getYRot();
+            float camPitch = context.camera().getXRot();
+            MultiBufferSource.BufferSource consumers = client.renderBuffers().bufferSource();
+            RenderType layer = RenderType.debugQuads();
+            VertexConsumer vc = consumers.getBuffer(layer);
+            poseStack.pushPose();
+            renderQuads(session, client, camPos, poseStack, vc, camYaw, camPitch);
+            renderGizmo(session, client, camPos, poseStack, vc);
+            consumers.endBatch(layer);
+            poseStack.popPose();
         });
     }
 
-
-    private static void renderQuads(LevelRenderContext context, ProjectorSession session,
-                                    Minecraft client, Vec3 camPos) {
+    private static void renderQuads(ProjectorSession session, Minecraft client, Vec3 camPos,
+                                    PoseStack poseStack, VertexConsumer vc,
+                                    float camYaw, float camPitch) {
         if (session.resultBlockMode()) {
-            renderBlockQuads(context, session, client, camPos);
+            renderBlockQuads(session, client, camPos, poseStack, vc, camYaw, camPitch);
         } else {
-            renderFlatQuads(context, session, client, camPos);
+            renderFlatQuads(session, client, camPos, poseStack, vc, camYaw, camPitch);
         }
     }
 
-    private static void renderBlockQuads(LevelRenderContext context, ProjectorSession session,
-                                         Minecraft client, Vec3 camPos) {
+    private static void renderBlockQuads(ProjectorSession session, Minecraft client, Vec3 camPos,
+                                         PoseStack poseStack, VertexConsumer vc,
+                                         float camYaw, float camPitch) {
         List<Quad> quads = session.quadList();
         if (quads.isEmpty()) {
             return;
         }
-
-        float camYaw = client.gameRenderer.mainCamera().yRot();
-        float camPitch = client.gameRenderer.mainCamera().xRot();
         int width = client.getWindow().getWidth();
         int height = client.getWindow().getHeight();
         double aspect = width / (double) Math.max(1, height);
-
         double tanV = Math.tan(Math.toRadians(client.options.fov().get()) * 0.5);
         double fovHorizontal = Math.toDegrees(2.0 * Math.atan(tanV * aspect));
-
         double yaw = Math.toRadians(camYaw);
         double pitch = Math.toRadians(camPitch);
         double cp = Math.cos(pitch);
         Vec3 forward = new Vec3(-Math.sin(yaw) * cp, -Math.sin(pitch), Math.cos(yaw) * cp).normalize();
-
         ViewFrustum frustum = new ViewFrustum(camPos, forward, Vec3.UP,
                 fovHorizontal * 1.15, aspect, 0.1,
                 Math.max(512.0, session.config().far + 64.0));
         double pixelsPerBlockAtOne = height / (2.0 * tanV);
         double minPixels = Math.max(0.0, session.config().minQuadPixels);
         boolean cull = session.config().cull;
-
-        PoseStack poseStack = context.poseStack();
-        poseStack.pushPose();
-        context.submitNodeCollector().submitCustomGeometry(
-                poseStack,
-                RenderTypes.debugQuads(),
-                (pose, vertexConsumer) -> {
-                    int submitted = 0;
-                    for (Quad quad : quads) {
-                        Vec3 center = quad.center();
-                        double dx = center.x() - camPos.x();
-                        double dy = center.y() - camPos.y();
-                        double dz = center.z() - camPos.z();
-                        double radius = quad.halfWidth() * 1.4143 + 0.05;
-                        if (cull && !frustum.visible(center.x(), center.y(), center.z(), radius)) {
-                            continue;
-                        }
-                        if (minPixels > 0.0) {
-                            double distSq = dx * dx + dy * dy + dz * dz;
-                            double pixels = quad.halfWidth() * 2.0 * pixelsPerBlockAtOne
-                                    / Math.sqrt(Math.max(1.0e-6, distSq));
-                            if (pixels < minPixels) {
-                                continue;
-                            }
-                        }
-                        emitQuadObject(vertexConsumer, pose, quad, camPos);
-                        submitted++;
-                    }
-                    session.setSubmitted(submitted);
-                    session.setCellStats(0, quads.size());
-                });
-        poseStack.popPose();
+        PoseStack.Pose pose = poseStack.last();
+        int submitted = 0;
+        for (Quad quad : quads) {
+            Vec3 center = quad.center();
+            double dx = center.x() - camPos.x();
+            double dy = center.y() - camPos.y();
+            double dz = center.z() - camPos.z();
+            double radius = quad.halfWidth() * 1.4143 + 0.05;
+            if (cull && !frustum.visible(center.x(), center.y(), center.z(), radius)) {
+                continue;
+            }
+            if (minPixels > 0.0) {
+                double distSq = dx * dx + dy * dy + dz * dz;
+                double pixels = quad.halfWidth() * 2.0 * pixelsPerBlockAtOne
+                        / Math.sqrt(Math.max(1.0e-6, distSq));
+                if (pixels < minPixels) {
+                    continue;
+                }
+            }
+            emitQuadObject(vc, pose, quad, camPos);
+            submitted++;
+        }
+        session.setSubmitted(submitted);
+        session.setCellStats(0, quads.size());
     }
 
     private static void emitQuadObject(VertexConsumer out, PoseStack.Pose pose, Quad quad, Vec3 camera) {
@@ -122,12 +118,10 @@ public final class ProjectorRenderer {
         double bx = quad.bitangent().x() * quad.halfHeight();
         double by = quad.bitangent().y() * quad.halfHeight();
         double bz = quad.bitangent().z() * quad.halfHeight();
-
         int argb = Rgb.opaque(quad.argb());
         int r = Rgb.red(argb);
         int g = Rgb.green(argb);
         int bl = Rgb.blue(argb);
-
         out.addVertex(pose, (float) (cx - tx - bx), (float) (cy - ty - by), (float) (cz - tz - bz))
                 .setColor(r, g, bl, 255);
         out.addVertex(pose, (float) (cx + tx - bx), (float) (cy + ty - by), (float) (cz + tz - bz))
@@ -138,8 +132,9 @@ public final class ProjectorRenderer {
                 .setColor(r, g, bl, 255);
     }
 
-    private static void renderFlatQuads(LevelRenderContext context, ProjectorSession session,
-                                        Minecraft client, Vec3 camPos) {
+    private static void renderFlatQuads(ProjectorSession session, Minecraft client, Vec3 camPos,
+                                        PoseStack poseStack, VertexConsumer vc,
+                                        float camYaw, float camPitch) {
         QuadBuffer buffer = session.quads();
         int quadCount = buffer.count();
         if (quadCount == 0) {
@@ -151,110 +146,93 @@ public final class ProjectorRenderer {
         float camX = (float) camPos.x();
         float camY = (float) camPos.y();
         float camZ = (float) camPos.z();
-
-        float camYaw = client.gameRenderer.mainCamera().yRot();
-        float camPitch = client.gameRenderer.mainCamera().xRot();
         int width = client.getWindow().getWidth();
         int height = client.getWindow().getHeight();
         double aspect = width / (double) Math.max(1, height);
-
         double fovVertical = client.options.fov().get();
         double tanV = Math.tan(Math.toRadians(fovVertical) * 0.5);
         double fovHorizontal = Math.toDegrees(2.0 * Math.atan(tanV * aspect));
-
         double yaw = Math.toRadians(camYaw);
         double pitch = Math.toRadians(camPitch);
         double cp = Math.cos(pitch);
         Vec3 forward = new Vec3(-Math.sin(yaw) * cp, -Math.sin(pitch), Math.cos(yaw) * cp).normalize();
-
         ViewFrustum frustum = new ViewFrustum(camPos, forward, Vec3.UP,
                 fovHorizontal * 1.15, aspect, 0.1,
                 Math.max(512.0, session.config().far + 64.0));
         double pixelsPerBlockAtOne = height / (2.0 * tanV);
         double minPixels = Math.max(0.0, session.config().minQuadPixels);
         boolean cull = session.config().cull;
-
         session.tickFrame();
         long t0 = System.nanoTime();
-        PoseStack poseStack = context.poseStack();
-        poseStack.pushPose();
         QuadGrid grid = session.grid();
-        double quadRadius = half * 1.4143 + 0.05;
-        context.submitNodeCollector().submitCustomGeometry(
-                poseStack,
-                RenderTypes.debugQuads(),
-                (pose, vertexConsumer) -> {
-                    int stride = QuadBuffer.STRIDE;
-                    int submitted = 0;
-                    int scanned = 0;
-                    int visibleCells = 0;
-
-                    if (grid != null && grid.isIndexed() && grid.occupiedCount() > 0) {
-                        int[] cells = grid.occupiedCells();
-                        int cellCount = grid.occupiedCount();
-                        for (int ci = 0; ci < cellCount; ci++) {
-                            int cell = cells[ci];
-                            if (!frustum.visible(grid.centerX(cell), grid.centerY(cell),
-                                    grid.centerZ(cell), grid.cellRadius())) {
-                                continue;
-                            }
-                            visibleCells++;
-                            int from = grid.cellStart(ci) * stride;
-                            int to = grid.cellEnd(ci) * stride;
-                            for (int o = from; o < to; o += stride) {
-                                scanned++;
-                                float cx = geo[o];
-                                float cy = geo[o + 1];
-                                float cz = geo[o + 2];
-                                float hq = geo[o + 9];
-                                float dx = cx - camX;
-                                float dy = cy - camY;
-                                float dz = cz - camZ;
-                                if (cull && !frustum.visible(cx, cy, cz, hq * 1.4143 + 0.05)) {
-                                    continue;
-                                }
-                                if (minPixels > 0.0
-                                        && hq * 2.0 * pixelsPerBlockAtOne
-                                        / Math.sqrt(Math.max(1.0e-6,
-                                        (double) dx * dx + (double) dy * dy + (double) dz * dz))
-                                        < minPixels) {
-                                    continue;
-                                }
-                                emitQuadFlat(vertexConsumer, pose, geo, o, hq, dx, dy, dz,
-                                        colors[o / stride]);
-                                submitted++;
-                            }
-                        }
-                    } else {
-                        for (int i = 0; i < quadCount; i++) {
-                            int o = i * stride;
-                            float cx = geo[o];
-                            float cy = geo[o + 1];
-                            float cz = geo[o + 2];
-                            float hq = geo[o + 9];
-                            float dx = cx - camX;
-                            float dy = cy - camY;
-                            float dz = cz - camZ;
-                            scanned++;
-                            if (cull && !frustum.visible(cx, cy, cz, hq * 1.4143 + 0.05)) {
-                                continue;
-                            }
-                            if (minPixels > 0.0) {
-                                double distSq = (double) dx * dx + (double) dy * dy + (double) dz * dz;
-                                double pixels = hq * 2.0 * pixelsPerBlockAtOne
-                                        / Math.sqrt(Math.max(1.0e-6, distSq));
-                                if (pixels < minPixels) {
-                                    continue;
-                                }
-                            }
-                            emitQuadFlat(vertexConsumer, pose, geo, o, hq, dx, dy, dz, colors[i]);
-                            submitted++;
-                        }
+        PoseStack.Pose pose = poseStack.last();
+        int stride = QuadBuffer.STRIDE;
+        int submitted = 0;
+        int scanned = 0;
+        int visibleCells = 0;
+        if (grid != null && grid.isIndexed() && grid.occupiedCount() > 0) {
+            int[] cells = grid.occupiedCells();
+            int cellCount = grid.occupiedCount();
+            for (int ci = 0; ci < cellCount; ci++) {
+                int cell = cells[ci];
+                if (!frustum.visible(grid.centerX(cell), grid.centerY(cell),
+                        grid.centerZ(cell), grid.cellRadius())) {
+                    continue;
+                }
+                visibleCells++;
+                int from = grid.cellStart(ci) * stride;
+                int to = grid.cellEnd(ci) * stride;
+                for (int o = from; o < to; o += stride) {
+                    scanned++;
+                    float cx = geo[o];
+                    float cy = geo[o + 1];
+                    float cz = geo[o + 2];
+                    float hq = geo[o + 9];
+                    float dx = cx - camX;
+                    float dy = cy - camY;
+                    float dz = cz - camZ;
+                    if (cull && !frustum.visible(cx, cy, cz, hq * 1.4143 + 0.05)) {
+                        continue;
                     }
-                    session.setSubmitted(submitted);
-                    session.setCellStats(visibleCells, scanned);
-                });
-        poseStack.popPose();
+                    if (minPixels > 0.0
+                            && hq * 2.0 * pixelsPerBlockAtOne
+                            / Math.sqrt(Math.max(1.0e-6,
+                            (double) dx * dx + (double) dy * dy + (double) dz * dz))
+                            < minPixels) {
+                        continue;
+                    }
+                    emitQuadFlat(vc, pose, geo, o, hq, dx, dy, dz, colors[o / stride]);
+                    submitted++;
+                }
+            }
+        } else {
+            for (int i = 0; i < quadCount; i++) {
+                int o = i * stride;
+                float cx = geo[o];
+                float cy = geo[o + 1];
+                float cz = geo[o + 2];
+                float hq = geo[o + 9];
+                float dx = cx - camX;
+                float dy = cy - camY;
+                float dz = cz - camZ;
+                scanned++;
+                if (cull && !frustum.visible(cx, cy, cz, hq * 1.4143 + 0.05)) {
+                    continue;
+                }
+                if (minPixels > 0.0) {
+                    double distSq = (double) dx * dx + (double) dy * dy + (double) dz * dz;
+                    double pixels = hq * 2.0 * pixelsPerBlockAtOne
+                            / Math.sqrt(Math.max(1.0e-6, distSq));
+                    if (pixels < minPixels) {
+                        continue;
+                    }
+                }
+                emitQuadFlat(vc, pose, geo, o, hq, dx, dy, dz, colors[i]);
+                submitted++;
+            }
+        }
+        session.setSubmitted(submitted);
+        session.setCellStats(visibleCells, scanned);
         session.setRenderNanos(System.nanoTime() - t0);
     }
 
@@ -266,20 +244,17 @@ public final class ProjectorRenderer {
         float bx = geo[o + 6] * half;
         float by = geo[o + 7] * half;
         float bz = geo[o + 8] * half;
-
         int r = Rgb.red(argb);
         int g = Rgb.green(argb);
         int b = Rgb.blue(argb);
-
         out.addVertex(pose, dx - tx - bx, dy - ty - by, dz - tz - bz).setColor(r, g, b, 255);
         out.addVertex(pose, dx + tx - bx, dy + ty - by, dz + tz - bz).setColor(r, g, b, 255);
         out.addVertex(pose, dx + tx + bx, dy + ty + by, dz + tz + bz).setColor(r, g, b, 255);
         out.addVertex(pose, dx - tx + bx, dy - ty + by, dz - tz + bz).setColor(r, g, b, 255);
     }
 
-
-    private static void renderGizmo(LevelRenderContext context, ProjectorSession session,
-                                    Minecraft client, Vec3 camPos) {
+    private static void renderGizmo(ProjectorSession session, Minecraft client, Vec3 camPos,
+                                    PoseStack poseStack, VertexConsumer out) {
         ProjectorConfig cfg = session.config();
         if (!cfg.showGizmo) {
             return;
@@ -289,29 +264,20 @@ public final class ProjectorRenderer {
         if (player.sub(origin).length() > Math.max(1.0, cfg.gizmoShowRange)) {
             return;
         }
-
         Vec3 forward = session.spec().forward();
         double length = Math.max(0.0,
                 (session.spec().nearDistance() + session.spec().farDistance()) * 0.5);
         Vec3 end = origin.add(forward.mul(length));
-
-        PoseStack poseStack = context.poseStack();
-        poseStack.pushPose();
-        context.submitNodeCollector().submitCustomGeometry(
-                poseStack,
-                RenderTypes.debugQuads(),
-                (pose, out) -> {
-                    if (camPos.sub(origin).length() > 0.75) {
-                        cube(out, pose, origin, 0.09, 0x00E5FF, camPos);
-                    }
-                    if (distanceToSegment(camPos, origin, end) > 0.45) {
-                        ribbon(out, pose, origin, end, 0.035, 0x66E0FF, camPos, forward);
-                    }
-                    if (camPos.sub(end).length() > 0.6) {
-                        cube(out, pose, end, 0.05, 0xFFD24A, camPos);
-                    }
-                });
-        poseStack.popPose();
+        PoseStack.Pose pose = poseStack.last();
+        if (camPos.sub(origin).length() > 0.75) {
+            cube(out, pose, origin, 0.09, 0x00E5FF, camPos);
+        }
+        if (distanceToSegment(camPos, origin, end) > 0.45) {
+            ribbon(out, pose, origin, end, 0.035, 0x66E0FF, camPos, forward);
+        }
+        if (camPos.sub(end).length() > 0.6) {
+            cube(out, pose, end, 0.05, 0xFFD24A, camPos);
+        }
     }
 
     private static double distanceToSegment(Vec3 p, Vec3 a, Vec3 b) {
@@ -330,10 +296,8 @@ public final class ProjectorRenderer {
         int cr = (rgb >> 16) & 0xFF;
         int cg = (rgb >> 8) & 0xFF;
         int cb = rgb & 0xFF;
-
         Vec3 x0 = new Vec3(c.x() - r, c.y() - r, c.z() - r);
         Vec3 x1 = new Vec3(c.x() + r, c.y() + r, c.z() + r);
-
         face(out, pose, new Vec3(x1.x(), x0.y(), x0.z()), new Vec3(x1.x(), x1.y(), x0.z()),
                 new Vec3(x1.x(), x1.y(), x1.z()), new Vec3(x1.x(), x0.y(), x1.z()), camera, cr, cg, cb);
         face(out, pose, new Vec3(x0.x(), x0.y(), x0.z()), new Vec3(x0.x(), x1.y(), x0.z()),
@@ -361,7 +325,6 @@ public final class ProjectorRenderer {
         Vec3 up = Math.abs(dir.y()) > 0.95 ? new Vec3(1, 0, 0) : Vec3.UP;
         Vec3 u = dir.cross(up).normalize().mul(width);
         Vec3 v = dir.cross(u.normalize()).normalize().mul(width);
-
         quadOneSide(out, pose, from.sub(u), to.sub(u), to.add(u), from.add(u), camera, rgb);
         quadOneSide(out, pose, from.sub(v), to.sub(v), to.add(v), from.add(v), camera, rgb);
     }
