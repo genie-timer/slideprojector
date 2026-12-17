@@ -112,31 +112,31 @@ public final class ProjectorCommands {
         ProjectorSession session = SlideProjectorClient.SESSION;
         ProjectorConfig cfg = session.config();
         String state = session.isBuilding()
-                ? String.format(Locale.ROOT, "计算中 %.0f%%", session.buildProgress() * 100.0)
-                : "空闲";
+                ? ProjectorText.str("slideprojector.status.building",
+                        String.format(Locale.ROOT, "%.0f%%", session.buildProgress() * 100.0))
+                : ProjectorText.str("slideprojector.status.idle");
         String shownMode = session.resultBlockMode() ? ProjectorConfig.MODE_BLOCK : ProjectorConfig.MODE_RAW;
         String modeInfo = cfg.mode.equalsIgnoreCase(shownMode)
                 ? cfg.mode
-                : cfg.mode + "（显示 " + shownMode + "）";
-        String pending = session.isPendingBuild() ? " | 待构建" : "";
-        source.sendFeedback(Component.literal(String.format(Locale.ROOT,
-                "幻灯机 %s | 模式 %s | 自动构建 %s | 图片 %s (%s)%s | %s",
-                cfg.enabled ? "开" : "关", modeInfo,
-                cfg.autoBuildOnChange ? "开" : "关", cfg.image,
-                session.imageSource().isEmpty() ? "未载入" : session.imageSource(), pending, state)));
-        source.sendFeedback(Component.literal(String.format(Locale.ROOT,
-                "机位 (%.1f, %.1f, %.1f) yaw %.1f pitch %.1f roll %.1f | FOV %.1f | 距离 %.1f~%.1f | 采样 %dx%d",
-                cfg.x, cfg.y, cfg.z, cfg.yaw, cfg.pitch, cfg.roll,
-                cfg.fov, cfg.near, cfg.far, cfg.sampleWidth, cfg.sampleHeight)));
-        source.sendFeedback(Component.literal(String.format(Locale.ROOT,
-                "面片 %d | 提交 %d (顶点 %d) | 边长 %.2f | 上限 %d | 构建 %d ms | 提交耗时 %.2f ms | 帧 %.1f ms (%.0f fps) | 桶 %d/%d 扫描 %d",
+                : ProjectorText.str("slideprojector.status.mode_display", cfg.mode, shownMode);
+        String pending = session.isPendingBuild() ? ProjectorText.str("slideprojector.status.pending") : "";
+        source.sendFeedback(ProjectorText.tr("slideprojector.status.line1",
+                onOff(cfg.enabled), modeInfo, onOff(cfg.autoBuildOnChange), cfg.image,
+                session.imageSource().isEmpty()
+                        ? ProjectorText.str("slideprojector.status.not_loaded")
+                        : session.imageSource(),
+                pending, state));
+        source.sendFeedback(ProjectorText.tr("slideprojector.status.line2",
+                fmt1(cfg.x), fmt1(cfg.y), fmt1(cfg.z), fmt1(cfg.yaw), fmt1(cfg.pitch), fmt1(cfg.roll),
+                fmt1(cfg.fov), fmt1(cfg.near), fmt1(cfg.far), cfg.sampleWidth, cfg.sampleHeight));
+        source.sendFeedback(ProjectorText.tr("slideprojector.status.line3",
                 session.quadCount(), session.submittedQuads(), session.submittedQuads() * 4L,
-                cfg.quadEdge, cfg.maxQuads, session.lastBuildMillis(),
-                session.renderNanos() / 1.0e6, session.frameMillis(),
-                1000.0 / Math.max(0.1, session.frameMillis()),
-                session.cellsVisible(), session.grid().occupiedCount(), session.scannedQuads())));
-        if (!session.lastError().isEmpty()) {
-            source.sendError(Component.literal(session.lastError()));
+                fmt2(cfg.quadEdge), cfg.maxQuads, session.lastBuildMillis(),
+                fmt2(session.renderNanos() / 1.0e6), fmt1(session.frameMillis()),
+                String.format(Locale.ROOT, "%.0f", 1000.0 / Math.max(0.1, session.frameMillis())),
+                session.cellsVisible(), session.grid().occupiedCount(), session.scannedQuads()));
+        if (session.hasError()) {
+            source.sendError(session.lastError());
         }
         return 1;
     }
@@ -145,23 +145,23 @@ public final class ProjectorCommands {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().enabled = enabled;
         session.config().save();
-        source.sendFeedback(Component.literal("幻灯机已" + (enabled ? "开启" : "关闭")));
+        source.sendFeedback(ProjectorText.tr(enabled ? "slideprojector.toggle.on" : "slideprojector.toggle.off"));
         return 1;
     }
 
     private static int buildNow(FabricClientCommandSource source) {
         ProjectorSession session = SlideProjectorClient.SESSION;
         if (session.imageSource().isEmpty()) {
-            source.sendError(Component.literal(session.lastError().isEmpty()
-                    ? "还没有可用的图片；先用 /projector images 查看放图目录"
-                    : session.lastError()));
+            source.sendError(session.hasError()
+                    ? session.lastError()
+                    : ProjectorText.tr("slideprojector.build.no_image"));
             return 0;
         }
         session.rebuild(SlideProjectorClient.client());
         if (session.isBuilding()) {
-            source.sendFeedback(Component.literal("已开始构建（/projector status 看进度）"));
+            source.sendFeedback(ProjectorText.tr("slideprojector.build.started"));
         } else {
-            source.sendError(Component.literal("当前无法开始构建（玩家或世界未就绪）"));
+            source.sendError(ProjectorText.tr("slideprojector.build.unavailable"));
         }
         return 1;
     }
@@ -170,24 +170,23 @@ public final class ProjectorCommands {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().autoBuildOnChange = on;
         session.config().save();
-        String pending = session.isPendingBuild() ? "（当前有未构建的变更，可执行 /projector build）" : "";
-        source.sendFeedback(Component.literal("参数更新后自动构建 = " + (on ? "开" : "关") + pending));
+        String pending = session.isPendingBuild() ? ProjectorText.str("slideprojector.autobuild.pending") : "";
+        source.sendFeedback(ProjectorText.tr("slideprojector.autobuild.feedback", onOff(on), pending));
         return 1;
     }
 
     private static int images(FabricClientCommandSource source) {
         ProjectorConfig.ensureDirs();
-        StringBuilder sb = new StringBuilder("把图片（PNG/JPG/JPEG）放进这个目录：\n  ")
-                .append(ProjectorConfig.imagesDir());
+        StringBuilder sb = new StringBuilder(ProjectorText.str("slideprojector.images.header", ProjectorConfig.imagesDir()));
 
         var available = ProjectorSession.availableImages();
         var names = new TreeSet<String>();
         names.addAll(available.keySet());
         names.addAll(ProjectorConfig.builtinImageNames());
         if (names.isEmpty()) {
-            sb.append("\n\n还没找到任何图片。");
+            sb.append("\n\n").append(ProjectorText.str("slideprojector.images.none"));
         } else {
-            sb.append("\n\n可用图片 ").append(names.size()).append(" 个（用 /projector image <名字> 切换）：");
+            sb.append("\n\n").append(ProjectorText.str("slideprojector.images.available", names.size()));
             int shown = 0;
             for (String name : names) {
                 if (shown++ >= 15) {
@@ -196,7 +195,7 @@ public final class ProjectorCommands {
                 }
                 sb.append("\n  ").append(name);
                 if (!available.containsKey(name)) {
-                    sb.append("（内置）");
+                    sb.append(ProjectorText.str("slideprojector.images.builtin"));
                 }
             }
         }
@@ -207,15 +206,15 @@ public final class ProjectorCommands {
     private static int probe(FabricClientCommandSource source) {
         LocalPlayer player = source.getPlayer();
         if (player == null || player.level() == null) {
-            source.sendError(Component.literal("只能在游戏内使用"));
+            source.sendError(ProjectorText.tr("slideprojector.common.in_game_only"));
             return 0;
         }
         ProjectorSession session = SlideProjectorClient.SESSION;
         var spec = session.spec();
         ClientSurface surface = new ClientSurface(player.level(), player);
 
-        source.sendFeedback(Component.literal("面片集合: " + session.quadCount()
-                + " | 图片: " + session.imageSource()));
+        source.sendFeedback(ProjectorText.tr("slideprojector.probe.summary",
+                session.quadCount(), session.imageSource()));
 
         double[][] offsets = {{0, 0}, {-0.15, 0}, {0.15, 0}, {0, -0.15}, {0, 0.15}};
         double nearD = Math.max(0.0, spec.nearDistance());
@@ -224,16 +223,16 @@ public final class ProjectorCommands {
             var start = nearD > 0.0 ? spec.pos().add(dir.mul(nearD)) : spec.pos();
             SurfaceHit hit = surface.cast(start, dir, spec.farDistance() - nearD);
             if (hit == null) {
-                source.sendFeedback(Component.literal(String.format(Locale.ROOT,
-                        "  (%.2f,%.2f) → 没打到东西", off[0], off[1])));
+                source.sendFeedback(ProjectorText.tr("slideprojector.probe.miss",
+                        fmt2(off[0]), fmt2(off[1])));
                 continue;
             }
             double dot = hit.normal().normalize().dot(dir);
-            source.sendFeedback(Component.literal(String.format(Locale.ROOT,
-                    "  (%.2f,%.2f) → %s @ (%d,%d,%d) 法线(%d,%d,%d) 距离 %.2f 夹角cos=%.3f",
-                    off[0], off[1], hit.label(), hit.blockX(), hit.blockY(), hit.blockZ(),
+            source.sendFeedback(ProjectorText.tr("slideprojector.probe.hit",
+                    fmt2(off[0]), fmt2(off[1]), hit.label(),
+                    hit.blockX(), hit.blockY(), hit.blockZ(),
                     (int) hit.normal().x(), (int) hit.normal().y(), (int) hit.normal().z(),
-                    hit.distance() + nearD, dot)));
+                    fmt2(hit.distance() + nearD), fmt3(dot)));
         }
         return 1;
     }
@@ -241,9 +240,9 @@ public final class ProjectorCommands {
     private static int mode(FabricClientCommandSource source, boolean block) {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().mode = block ? ProjectorConfig.MODE_BLOCK : ProjectorConfig.MODE_RAW;
-        afterChange(source, session, block
-                ? "投影模式 = block（一个方块面一个面片）"
-                : "投影模式 = raw（每条射线一个面片，亚格精度，可用 edge 调尺寸）");
+        afterChange(source, session, ProjectorText.tr(block
+                ? "slideprojector.mode.block"
+                : "slideprojector.mode.raw"));
         return 1;
     }
 
@@ -251,9 +250,8 @@ public final class ProjectorCommands {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().maxMillisPerTick = ms;
         session.config().save();
-        source.sendFeedback(Component.literal(String.format(Locale.ROOT,
-                "每 tick 预算 = %.2f ms（目标约 %.0f FPS）", ms,
-                1000.0 / Math.max(0.2, ms))));
+        source.sendFeedback(ProjectorText.tr("slideprojector.budget.feedback",
+                fmt2(ms), String.format(Locale.ROOT, "%.0f", 1000.0 / Math.max(0.2, ms))));
         return 1;
     }
 
@@ -261,28 +259,29 @@ public final class ProjectorCommands {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().minQuadPixels = px;
         session.config().save();
-        source.sendFeedback(Component.literal("最小面片像素 = " + px + (px <= 0 ? "（不剔除）" : "")));
+        source.sendFeedback(ProjectorText.tr("slideprojector.minpx.feedback", px,
+                px <= 0 ? ProjectorText.str("slideprojector.minpx.none") : ""));
         return 1;
     }
 
     private static int edge(FabricClientCommandSource source, double blocks) {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().quadEdge = blocks;
-        afterChange(source, session, "面片边长 = " + blocks + " 格");
+        afterChange(source, session, ProjectorText.tr("slideprojector.edge.feedback", blocks));
         return 1;
     }
 
     private static int cap(FabricClientCommandSource source, int n) {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().maxQuads = n;
-        afterChange(source, session, "面片上限 = " + n);
+        afterChange(source, session, ProjectorText.tr("slideprojector.cap.feedback", n));
         return 1;
     }
 
     private static int offset(FabricClientCommandSource source, double blocks) {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().quadOffset = blocks;
-        afterChange(source, session, "面片外偏移 = " + blocks + " 格");
+        afterChange(source, session, ProjectorText.tr("slideprojector.offset.feedback", blocks));
         return 1;
     }
 
@@ -290,8 +289,8 @@ public final class ProjectorCommands {
         ProjectorSession session = SlideProjectorClient.SESSION;
         session.config().showGizmo = on;
         session.config().save();
-        source.sendFeedback(Component.literal("机位指示器 = " + (on ? "开" : "关")
-                + "（玩家距机位 " + (int) session.config().gizmoShowRange + " 格内显示）"));
+        source.sendFeedback(ProjectorText.tr("slideprojector.gizmo.feedback",
+                onOff(on), (int) session.config().gizmoShowRange));
         return 1;
     }
 
@@ -300,9 +299,9 @@ public final class ProjectorCommands {
         session.config().image = name;
         session.config().save();
         if (session.reloadImage()) {
-            afterChange(source, session, "图片已切换为 " + name);
+            afterChange(source, session, ProjectorText.tr("slideprojector.image.switched", name));
         } else {
-            source.sendError(Component.literal(session.lastError()));
+            source.sendError(session.lastError());
         }
         return 1;
     }
@@ -310,7 +309,7 @@ public final class ProjectorCommands {
     private static int here(FabricClientCommandSource source) {
         LocalPlayer player = source.getPlayer();
         if (player == null) {
-            source.sendError(Component.literal("只能在游戏内使用"));
+            source.sendError(ProjectorText.tr("slideprojector.common.in_game_only"));
             return 0;
         }
         ProjectorSession session = SlideProjectorClient.SESSION;
@@ -319,25 +318,23 @@ public final class ProjectorCommands {
         session.config().z = player.getZ();
         session.config().yaw = player.getYRot();
         session.config().pitch = player.getXRot();
-        afterChange(source, session, String.format(Locale.ROOT,
-                "机位对齐到玩家眼睛：(%.1f, %.1f, %.1f)，朝向 yaw %.1f / pitch %.1f（roll 不变）",
-                session.config().x, session.config().y, session.config().z,
-                session.config().yaw, session.config().pitch));
+        afterChange(source, session, ProjectorText.tr("slideprojector.here.aligned",
+                fmt1(session.config().x), fmt1(session.config().y), fmt1(session.config().z),
+                fmt1(session.config().yaw), fmt1(session.config().pitch)));
         return 1;
     }
 
     private static int gotoProjector(FabricClientCommandSource source) {
         LocalPlayer player = source.getPlayer();
         if (player == null || player.connection == null) {
-            source.sendError(Component.literal("只能在游戏内使用"));
+            source.sendError(ProjectorText.tr("slideprojector.common.in_game_only"));
             return 0;
         }
         ProjectorConfig cfg = SlideProjectorClient.SESSION.config();
         String command = String.format(Locale.ROOT, "tp %.3f %.3f %.3f", cfg.x, cfg.y, cfg.z);
         player.connection.sendCommand(command);
-        source.sendFeedback(Component.literal("已发送传送请求 → 机位 ("
-                + String.format(Locale.ROOT, "%.2f, %.2f, %.2f", cfg.x, cfg.y, cfg.z)
-                + ")。若没有反应，说明当前没有 OP / 作弊权限。"));
+        source.sendFeedback(ProjectorText.tr("slideprojector.goto.sent",
+                fmt2(cfg.x), fmt2(cfg.y), fmt2(cfg.z)));
         return 1;
     }
 
@@ -365,7 +362,7 @@ public final class ProjectorCommands {
 
     private static int range(FabricClientCommandSource source, double near, double far) {
         if (far <= near) {
-            source.sendError(Component.literal("far 必须大于 near"));
+            source.sendError(ProjectorText.tr("slideprojector.range.error"));
             return 0;
         }
         ProjectorSession session = SlideProjectorClient.SESSION;
@@ -381,21 +378,39 @@ public final class ProjectorCommands {
         return applyAndReport(source, session);
     }
 
-    private static void afterChange(FabricClientCommandSource source, ProjectorSession session, String message) {
+    private static void afterChange(FabricClientCommandSource source, ProjectorSession session, Component message) {
         session.config().save();
         session.markDirty();
         if (session.config().autoBuildOnChange) {
             session.rebuild(SlideProjectorClient.client());
             if (session.isBuilding()) {
-                source.sendFeedback(Component.literal(message + "（已自动开始构建）"));
+                source.sendFeedback(Component.empty().append(message)
+                        .append(ProjectorText.tr("slideprojector.build.auto_started")));
                 return;
             }
         }
-        source.sendFeedback(Component.literal(message + "（未构建：/projector build）"));
+        source.sendFeedback(Component.empty().append(message)
+                .append(ProjectorText.tr("slideprojector.build.not_built")));
     }
 
     private static int applyAndReport(FabricClientCommandSource source, ProjectorSession session) {
-        afterChange(source, session, "参数已更新");
+        afterChange(source, session, ProjectorText.tr("slideprojector.parameter.updated"));
         return 1;
+    }
+
+    private static String onOff(boolean on) {
+        return ProjectorText.str(on ? "slideprojector.common.on" : "slideprojector.common.off");
+    }
+
+    private static String fmt1(double value) {
+        return String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private static String fmt2(double value) {
+        return String.format(Locale.ROOT, "%.2f", value);
+    }
+
+    private static String fmt3(double value) {
+        return String.format(Locale.ROOT, "%.3f", value);
     }
 }

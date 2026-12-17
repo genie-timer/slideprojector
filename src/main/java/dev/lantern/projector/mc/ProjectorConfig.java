@@ -122,9 +122,9 @@ public final class ProjectorConfig {
                         Files.createDirectories(parent);
                     }
                     Files.copy(source, target);
-                    SlideProjectorClient.LOGGER.info("已复制实例配置到存档: {}", target.toAbsolutePath());
+                    SlideProjectorClient.LOGGER.info("Copied instance config to save: {}", target.toAbsolutePath());
                 } catch (Exception e) {
-                    SlideProjectorClient.LOGGER.warn("复制实例配置到存档失败: {}", target.toAbsolutePath(), e);
+                    SlideProjectorClient.LOGGER.warn("Failed to copy instance config to save: {}", target.toAbsolutePath(), e);
                 }
             }
         }
@@ -142,7 +142,7 @@ public final class ProjectorConfig {
                 }
             }
         } catch (Exception e) {
-            SlideProjectorClient.LOGGER.warn("读取配置失败，使用默认值", e);
+            SlideProjectorClient.LOGGER.warn("Failed to read config; using defaults", e);
         }
         ProjectorConfig cfg = new ProjectorConfig();
         cfg.save();
@@ -158,7 +158,7 @@ public final class ProjectorConfig {
             }
             Files.writeString(file, GSON.toJson(this), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            SlideProjectorClient.LOGGER.warn("保存配置失败", e);
+            SlideProjectorClient.LOGGER.warn("Failed to save config", e);
         }
     }
 

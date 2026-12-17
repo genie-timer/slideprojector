@@ -22,7 +22,7 @@ public final class ProjectorEngine {
             Options options) {
 
         if (sampleWidth <= 0 || sampleHeight <= 0) {
-            throw new IllegalArgumentException("采样分辨率必须为正");
+            throw new IllegalArgumentException("Sampling resolution must be positive");
         }
         double aspect = image.width() / (double) image.height();
         List<Projection> out = new ArrayList<>();

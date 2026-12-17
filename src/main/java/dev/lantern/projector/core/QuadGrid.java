@@ -50,7 +50,7 @@ public final class QuadGrid {
         this.nz = n;
         long total = (long) nx * (long) ny * (long) nz;
         if (total > MAX_CELLS) {
-            throw new IllegalArgumentException("QuadGrid 桶数过大: " + total);
+            throw new IllegalArgumentException("QuadGrid has too many buckets: " + total);
         }
         this.head = new int[(int) total];
         Arrays.fill(this.head, -1);

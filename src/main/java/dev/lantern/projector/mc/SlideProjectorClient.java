@@ -43,8 +43,8 @@ public final class SlideProjectorClient implements ClientModInitializer {
             SESSION.tick(mc);
         });
 
-        LOGGER.info("幻灯机已加载，放图目录: {}", ProjectorConfig.imagesDir().toAbsolutePath());
-        LOGGER.info("幻灯机配置: {}", ProjectorConfig.configFile().toAbsolutePath());
+        LOGGER.info("Slide Projector loaded; image directory: {}", ProjectorConfig.imagesDir().toAbsolutePath());
+        LOGGER.info("Slide Projector config: {}", ProjectorConfig.configFile().toAbsolutePath());
     }
 
     private static void updateConfigScope(Minecraft mc) {
@@ -83,10 +83,9 @@ public final class SlideProjectorClient implements ClientModInitializer {
                 : ProjectorConfig.loadInstance();
         SESSION = new ProjectorSession(config);
         activeScope = scope;
-        LOGGER.info("幻灯机配置: {}", ProjectorConfig.configFile().toAbsolutePath());
+        LOGGER.info("Slide Projector config: {}", ProjectorConfig.configFile().toAbsolutePath());
         if (newWorldConfig) {
-            mc.player.sendSystemMessage(Component.literal(
-                    "输入/projector help以获取帮助 | Type /projector help for help"));
+            mc.player.sendSystemMessage(ProjectorText.tr("slideprojector.hint.help"));
         }
     }
 }
