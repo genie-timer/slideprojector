@@ -52,7 +52,7 @@
 
 ### 语言
 
-游戏内命令反馈、错误信息和帮助内容会跟随 Minecraft 的语言设置：简体中文显示中文，English 显示英文。
+游戏内命令反馈、错误信息和帮助内容会跟随 Minecraft 的语言设置：简体中文显示中文，English 显示英文；繁体中文（台湾/香港）目前使用简体中文文本。
 
 ### 快速开始
 
@@ -175,7 +175,7 @@ Images may be PNG / JPG / JPEG. Transparent pixels (alpha < 8) are skipped, whic
 
 ### Language
 
-In-game command feedback, error messages, and help content follow Minecraft's language setting: English displays English, Simplified Chinese displays Chinese.
+In-game command feedback, error messages, and help content follow Minecraft's language setting: English displays English, Simplified Chinese displays Chinese, and Traditional Chinese (Taiwan/Hong Kong) currently uses the Simplified Chinese text.
 
 ### Quick start
 
