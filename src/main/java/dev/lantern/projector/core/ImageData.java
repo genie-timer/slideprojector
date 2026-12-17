@@ -4,10 +4,10 @@ public record ImageData(int width, int height, int[] argb) {
 
     public ImageData {
         if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("图片尺寸非法: " + width + "x" + height);
+            throw new IllegalArgumentException("Invalid image dimensions: " + width + "x" + height);
         }
         if (argb == null || argb.length != width * height) {
-            throw new IllegalArgumentException("像素数组长度与尺寸不匹配");
+            throw new IllegalArgumentException("Pixel array length does not match image dimensions");
         }
     }
 

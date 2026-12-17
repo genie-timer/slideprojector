@@ -12,16 +12,16 @@ public record ProjectorSpec(
 
     public ProjectorSpec {
         if (pos == null) {
-            throw new IllegalArgumentException("pos 不能为空");
+            throw new IllegalArgumentException("pos must not be null");
         }
         if (!(fovDeg > 0.0 && fovDeg < 179.0)) {
-            throw new IllegalArgumentException("fov 必须在 (0, 179) 度之间，当前 " + fovDeg);
+            throw new IllegalArgumentException("fov must be in (0, 179) degrees, got " + fovDeg);
         }
         if (!(imageDistance > 0.0)) {
-            throw new IllegalArgumentException("imageDistance 必须大于 0");
+            throw new IllegalArgumentException("imageDistance must be greater than 0");
         }
         if (nearDistance < 0.0 || farDistance <= nearDistance) {
-            throw new IllegalArgumentException("距离范围非法：near=" + nearDistance + ", far=" + farDistance);
+            throw new IllegalArgumentException("Invalid distance range: near=" + nearDistance + ", far=" + farDistance);
         }
     }
 
