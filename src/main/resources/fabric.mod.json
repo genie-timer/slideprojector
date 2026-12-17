@@ -3,7 +3,7 @@
   "id": "slideprojector",
   "version": "${version}",
   "name": "Slide Projector",
-  "description": "把一张 PNG 按视锥投影成客户端可见的方块色块（幻灯机）。",
+  "description": "A client-side Fabric mod that projects images onto block surfaces in the world.",
   "authors": [
     "DSH"
   ],

@@ -35,7 +35,7 @@ public final class ProjectorSession {
 
     private ImageData image;
     private String imageSource = "";
-    private String lastError = "";
+    private Component lastError = Component.empty();
 
     private List<FaceAccumulator.BlockFace> faces = Collections.emptyList();
     private List<Quad> quadList = Collections.emptyList();
@@ -142,8 +142,12 @@ public final class ProjectorSession {
         return lastHits;
     }
 
-    public String lastError() {
+    public Component lastError() {
         return lastError;
+    }
+
+    public boolean hasError() {
+        return !lastError.getString().isEmpty();
     }
 
     public String imageSource() {
@@ -229,15 +233,15 @@ public final class ProjectorSession {
         }
 
         if (data == null) {
-            StringBuilder sb = new StringBuilder("找不到图片 ").append(config.image).append("，已查找：");
+            StringBuilder searched = new StringBuilder();
             for (Path candidate : candidates) {
-                sb.append("\n  ").append(candidate);
+                searched.append("\n  ").append(candidate);
             }
-            lastError = sb.toString();
+            lastError = ProjectorText.tr("slideprojector.session.image_missing", config.image, searched);
             image = null;
             imageSource = "";
             markDirty();
-            SlideProjectorClient.LOGGER.warn(lastError);
+            SlideProjectorClient.LOGGER.warn("Image not found: {}; searched:{}", config.image, searched);
             return false;
         }
 
@@ -245,7 +249,7 @@ public final class ProjectorSession {
             BufferedImage buffered = ImageIO.read(new ByteArrayInputStream(data));
             if (buffered == null) {
                 image = null;
-                lastError = "无法解码图片（格式不支持？）: " + source;
+                lastError = ProjectorText.tr("slideprojector.session.decode_failed", source);
                 markDirty();
                 return false;
             }
@@ -255,13 +259,13 @@ public final class ProjectorSession {
             buffered.getRGB(0, 0, w, h, argb, 0, w);
             image = new ImageData(w, h, argb);
             imageSource = source;
-            lastError = "";
+            lastError = Component.empty();
             markDirty();
-            SlideProjectorClient.LOGGER.info("图片已载入: {} ({}x{})", source, w, h);
+            SlideProjectorClient.LOGGER.info("Image loaded: {} ({}x{})", source, w, h);
             return true;
         } catch (Exception e) {
             image = null;
-            lastError = "读取图片异常: " + e.getMessage();
+            lastError = ProjectorText.tr("slideprojector.session.read_failed", e.getMessage());
             markDirty();
             return false;
         }
@@ -366,7 +370,7 @@ public final class ProjectorSession {
                 sw, sh, ProjectorEngine.Options.DEFAULT, config.quadOffset, config.maxQuads,
                 config.quadEdge, config.isBlockMode());
         lastBuildNanos = System.nanoTime();
-        SlideProjectorClient.LOGGER.info("开始构建（{} 模式）: {}x{} = {} 条射线（每 tick 约 {} ms）",
+        SlideProjectorClient.LOGGER.info("Starting {} build: {}x{} = {} rays (~{} ms per tick)",
                 config.isBlockMode() ? "block" : "raw", sw, sh, sw * sh, config.maxMillisPerTick);
     }
 
@@ -405,12 +409,12 @@ public final class ProjectorSession {
         long elapsedNanos = System.nanoTime() - lastBuildNanos;
         lastBuildMillis = elapsedNanos / 1_000_000L;
         nsPerRay = measuredRays > 0 ? elapsedNanos / (double) measuredRays : 0.0;
-        SlideProjectorClient.LOGGER.info("构建完成（{} 模式）: {} 面片 / {} 方块面 / {} ms",
+        SlideProjectorClient.LOGGER.info("Build finished ({} mode): {} quads / {} block faces / {} ms",
                 block ? "block" : "raw", block ? quadList.size() : quads.count(),
                 faces.size(), lastBuildMillis);
-        SlideProjectorClient.LOGGER.info("跳过统计: 没打到 {} / 太近 {} / 太远 {} / 透明 {} / 掠射 {} / 超上限 {}",
+        SlideProjectorClient.LOGGER.info("Skipped: no hit {} / too near {} / too far {} / transparent {} / grazing {} / over cap {}",
                 noHit, near, far, transparent, grazing, truncated);
-        SlideProjectorClient.LOGGER.info("平均每条射线 {} ns（每毫秒约 {} 条）",
+        SlideProjectorClient.LOGGER.info("Average {} ns per ray (~{} rays per ms)",
                 (long) nsPerRay, (long) (1_000_000.0 / Math.max(1.0, nsPerRay)));
     }
 
