@@ -2,6 +2,12 @@
 
 [中文](#中文) · [English](#english)
 
+## 下载 / Download
+
+前往 [GitHub Releases](https://github.com/genie-timer/slideprojector/releases) 下载对应 Minecraft 版本的 jar。
+
+Go to [GitHub Releases](https://github.com/genie-timer/slideprojector/releases) and download the jar for your Minecraft version.
+
 ## 版本分支 / Branches
 
 - `mc26.2` — Minecraft 26.2
