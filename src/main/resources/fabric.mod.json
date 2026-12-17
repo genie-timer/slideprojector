@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "slideprojector",
+  "version": "${version}",
+  "name": "Slide Projector",
+  "description": "把一张 PNG 按视锥投影成客户端可见的方块色块（幻灯机）。",
+  "authors": [
+    "DSH"
+  ],
+  "license": "LGPL-3.0-only",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.lantern.projector.mc.SlideProjectorClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
