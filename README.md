@@ -8,13 +8,19 @@
 
 Go to [GitHub Releases](https://github.com/genie-timer/slideprojector/releases) and download the jar for your Minecraft version.
 
-## 版本分支 / Branches
+## 仓库结构 / Repository Layout
 
-- `mc26.2` — Minecraft 26.2
-- `mc26.3` — Minecraft 26.3
-- `mc1.21.1` — Minecraft 1.21.1
+- `main` — 当前活跃分支，包含所有版本的源码；新版本从这里打 tag 并发布。
+- `versions/mc26.2/` — Minecraft 26.2
+- `versions/mc26.3/` — Minecraft 26.3
+- `versions/mc1.21.1/` — Minecraft 1.21.1
+- 旧分支 `mc26.2`、`mc26.3`、`mc1.21.1` 仅保留迁移前的历史，不再更新。
 
-当前分支 / Current branch: `mc26.2`
+发布约定：每个模组版本一个 GitHub Release，tag 为 `v<版本号>`，同一个 Release 附带上面三个 Minecraft 版本的 jar。
+
+`main` is the active branch and contains the sources for all Minecraft versions. Releases are tagged here as `v<version>`, with one GitHub Release containing the jars for all three Minecraft versions. The old `mc26.2`, `mc26.3`, and `mc1.21.1` branches are kept only as pre-migration history and are no longer updated.
+
+发布流程见 [RELEASING.md](RELEASING.md)。See [RELEASING.md](RELEASING.md) for the release workflow.
 
 ## 中文
 
@@ -24,14 +30,14 @@ Go to [GitHub Releases](https://github.com/genie-timer/slideprojector/releases) 
 
 ### 环境
 
-- Minecraft **26.2**
-- Fabric Loader **0.19.5 或更高**
-- Java **25**
-- Fabric API（26.2 对应版本，例如 0.161.2+26.2）
+- Minecraft **26.2**（`versions/mc26.2`）、**26.3**（`versions/mc26.3`）、**1.21.1**（`versions/mc1.21.1`）
+- Fabric Loader **0.19.5 或更高**（26.x）、**0.16.10 或更高**（1.21.1）
+- Java **25**（26.x）、**21**（1.21.1）
+- Fabric API：26.2 用 `0.161.2+26.2`，26.3 用 `0.169.4+26.3`，1.21.1 用 `0.116.19+1.21.1`
 
 ### 安装
 
-1. 安装 Fabric Loader，并创建 Minecraft 26.2 的 Fabric 游戏配置；
+1. 安装 Fabric Loader，并创建对应 Minecraft 版本的 Fabric 游戏配置；
 2. 把 Fabric API 和本模组的 jar 放进 `.minecraft/mods/`；
 3. 启动游戏；
 4. 进入世界后执行 `/projector help` 或 `/projector` 查看帮助。
@@ -110,19 +116,19 @@ Go to [GitHub Releases](https://github.com/genie-timer/slideprojector/releases) 
 
 ### 构建
 
-需要 JDK 25。在项目目录执行：
+26.x 版本需要 JDK 25，1.21.1 需要 JDK 21 或更高。在仓库根目录执行，例如：
 
 ```bash
-./gradlew build
+./gradlew -p versions/mc26.2 build
 ```
 
 Windows 上也可以：
 
 ```bat
-gradlew.bat build
+gradlew.bat -p versions\mc26.2 build
 ```
 
-产物位于 `build/libs/slideprojector-<version>.jar`。
+构建其他版本时把 `mc26.2` 换成 `mc26.3` 或 `mc1.21.1`。产物位于 `versions/<版本>/build/libs/slideprojector-<version>.jar`。
 
 ### 许可证
 
@@ -147,14 +153,14 @@ Client-side Fabric mod; the server does not need it.
 
 ### Requirements
 
-- Minecraft **26.2**
-- Fabric Loader **0.19.5 or higher**
-- Java **25**
-- Fabric API (matching 26.2, e.g. 0.161.2+26.2)
+- Minecraft **26.2** (`versions/mc26.2`), **26.3** (`versions/mc26.3`), or **1.21.1** (`versions/mc1.21.1`)
+- Fabric Loader **0.19.5 or higher** (26.x), **0.16.10 or higher** (1.21.1)
+- Java **25** (26.x), **21** (1.21.1)
+- Fabric API: `0.161.2+26.2` for 26.2, `0.169.4+26.3` for 26.3, `0.116.19+1.21.1` for 1.21.1
 
 ### Installation
 
-1. Install Fabric Loader and create a Minecraft 26.2 Fabric profile;
+1. Install Fabric Loader and create a Fabric profile for the matching Minecraft version;
 2. Put Fabric API and this mod's jar into `.minecraft/mods/`;
 3. Start the game;
 4. In a world, run `/projector help` or `/projector` to view the help.
@@ -233,19 +239,19 @@ Switching mode is saved without building; it is applied after `/projector build`
 
 ### Building
 
-JDK 25 is required. In the project directory:
+The 26.x versions require JDK 25; 1.21.1 requires JDK 21 or higher. From the repository root:
 
 ```bash
-./gradlew build
+./gradlew -p versions/mc26.2 build
 ```
 
 On Windows:
 
 ```bat
-gradlew.bat build
+gradlew.bat -p versions\mc26.2 build
 ```
 
-The output is at `build/libs/slideprojector-<version>.jar`.
+For the other versions, replace `mc26.2` with `mc26.3` or `mc1.21.1`. The output is at `versions/<version>/build/libs/slideprojector-<version>.jar`.
 
 ### License
 
