@@ -5,7 +5,7 @@ import java.util.List;
 
 public final class ProjectionJob {
 
-    public static final double DEFAULT_EDGE = 0.20;
+    public static final double DEFAULT_EDGE = 1.0;
 
     private final ProjectorSpec spec;
     private final ImageData image;
@@ -148,9 +148,13 @@ public final class ProjectionJob {
                 continue;
             }
             double cosInc = Math.abs(dx * n.x() + dy * n.y() + dz * n.z());
-            double spacing = (hit.distance() + nearD) * spacingCoef;
-            double edgeLen = spacing * 1.5 / Math.max(0.15, cosInc);
-            double half = Math.max(MIN_HALF, Math.min(maxHalf, edgeLen * 0.5));
+            double distance = hit.distance() + nearD;
+            double spacing = distance * spacingCoef;
+            double incidence = Math.max(0.15, cosInc);
+            double edgeLen = spacing * 1.5 / incidence;
+            double distanceScale = Math.max(1.0, distance / Math.max(1.0, nearD));
+            double relaxedMaxHalf = maxHalf * distanceScale / incidence;
+            double half = Math.max(MIN_HALF, Math.min(relaxedMaxHalf, edgeLen * 0.5));
             addRawQuad(hit.point(), n, argb, offset, half);
         }
         return done();

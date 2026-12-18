@@ -56,7 +56,7 @@ public final class ProjectorConfig {
 
     public int maxQuads = 3000000;
 
-    public double quadEdge = 0.50;
+    public double quadEdge = 1.0;
 
     public double quadOffset = 0.01;
 

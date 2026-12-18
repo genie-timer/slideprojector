@@ -95,7 +95,7 @@ Go to [GitHub Releases](https://github.com/genie-timer/slideprojector/releases) 
 | `res <宽> <高>` | 设置采样网格分辨率（1..4096，默认 256×256） |
 | `budget <ms>` | 每 tick 构建时间预算（0.2..500 ms，默认 100 ms） |
 | `minpx <px>` | 屏幕像素剔除阈值（0..16 px，默认 1.2） |
-| `edge <格>` | raw 模式面片边长上限（0.01..1.0，默认 0.5） |
+| `edge <格>` | raw 模式面片边长基准上限（0.01..1.0，默认 1.0；有效上限随距离/入射角放宽） |
 | `cap <n>` | raw 模式面片数硬上限（1000..5000000，默认 3000000） |
 | `offset <格>` | 面片沿法线外偏移（0.001..0.5，默认 0.01） |
 | `gizmo on` / `gizmo off` | 开关表示机位和投射方向的指针；指针长度为 `(near + far) / 2` |
@@ -218,7 +218,7 @@ Parameters are saved without building automatically; run `/projector build` to s
 | `res <width> <height>` | Set the sampling grid resolution (1..4096, default 256×256) |
 | `budget <ms>` | Build time budget per tick (0.2..500 ms, default 100 ms) |
 | `minpx <px>` | Screen pixel culling threshold (0..16 px, default 1.2) |
-| `edge <blocks>` | Raw-mode quad edge limit (0.01..1.0, default 0.5) |
+| `edge <blocks>` | Base raw-mode quad edge limit (0.01..1.0, default 1.0; effective limit relaxes with distance and incidence) |
 | `cap <n>` | Raw-mode hard quad count limit (1000..5000000, default 3000000) |
 | `offset <blocks>` | Quad offset along the normal (0.001..0.5, default 0.01) |
 | `gizmo on` / `gizmo off` | Toggle the camera/direction pointer; pointer length is `(near + far) / 2` |
